@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#d93a2b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mis recetas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,7 +87,7 @@ form{display:grid;gap:14px}
 .f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}
 label.l{display:grid;gap:4px;font-weight:500;font-size:15px}
 label.l small{font-weight:400;color:var(--mute)}
-input[type=text],input[type=number],select,textarea{width:100%;font-size:16px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;min-height:46px}
+input[type=text],input[type=number],input[type=email],input[type=password],select,textarea{width:100%;font-size:16px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;min-height:46px}
 textarea{resize:vertical;min-height:130px;line-height:1.5}
 /* cook mode */
 .cook{position:fixed;inset:0;background:var(--tom);color:#fff;z-index:30;display:none;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(5vw,16px) max(16px,env(safe-area-inset-bottom))}
@@ -148,7 +151,7 @@ textarea{resize:vertical;min-height:130px;line-height:1.5}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {firebaseConfig} from "./firebase-config.js";
 {
@@ -203,7 +206,9 @@ function render(){
   const cs=['Todas','Favoritas',...CATS.filter(c=>present.has(c))];
   if(!cs.includes(cat))cat='Todas';
   $('#chips').innerHTML=cs.map(c=>`<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c===cat}">${esc(c)}</button>`).join('');
-  if(!loaded){$('#meta').textContent='';$('#list').innerHTML=user===false?`<div class="empty">${icon('Postres').replace('<svg','<svg width="90" height="90"')}<h2>Entra para ver tus recetas</h2><p>Tus recetas se guardan en tu cuenta y las tienes en el móvil y en el ordenador.</p><button class="btn pri" type="button" id="login">Entrar con Google</button></div>`:'';if($('#login'))$('#login').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>flash('No se pudo entrar: '+e.code));return}
+  if(!loaded){$('#meta').textContent='';$('#list').innerHTML=user===false?`<div class="empty">${icon('Postres').replace('<svg','<svg width="90" height="90"')}<h2>Entra para ver tus recetas</h2><p>Inicia sesión con tu correo y contraseña.</p><form id="lf" style="width:100%;max-width:360px;gap:10px"><input type="email" id="lEmail" placeholder="Correo" autocomplete="username" required><input type="password" id="lPass" placeholder="Contraseña" autocomplete="current-password" required><button class="btn pri" type="submit" style="justify-content:center">Entrar</button><div id="lErr" style="color:var(--tom);min-height:1.5em"></div></form></div>`:'';
+    if($('#lf'))$('#lf').onsubmit=async e=>{e.preventDefault();$('#lErr').textContent='';try{await signInWithEmailAndPassword(auth,$('#lEmail').value.trim(),$('#lPass').value)}catch(err){$('#lErr').textContent=err.code==='auth/network-request-failed'?'Sin conexión.':'Correo o contraseña incorrectos.'}};
+    return}
   if(!recs.length){
     $('#meta').textContent='';
     $('#list').innerHTML=`<div class="empty">${icon('Sopas y cremas').replace('<svg','<svg width="90" height="90"')}<h2>Tu recetario está vacío</h2><p>Añade la primera receta que quieras tener a mano, o empieza con cinco clásicos de la cocina española y edítalos a tu gusto.</p><div class="row"><button class="btn pri" type="button" id="e1">+ Nueva receta</button><button class="btn sec" type="button" id="e2">Añadir 5 clásicos</button></div></div>`;
@@ -335,11 +340,12 @@ onAuthStateChanged(auth,u=>{
   user=u;$('#salir').hidden=false;$('#st').textContent='Cargando tus recetas…';render();
   unsub=onSnapshot(collection(fs,'users',u.uid,'recetas'),snap=>{
     loaded=true;recs=snap.docs.map(d=>({...d.data(),id:d.id}));
-    $('#st').textContent='Sesión: '+(u.displayName||u.email||'');
+    $('#st').textContent='Sesión: '+(u.email||'');
     render();
   },e=>{$('#st').textContent='No se pudieron cargar las recetas ('+e.code+').'});
 });
 $('#salir').onclick=()=>signOut(auth);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
